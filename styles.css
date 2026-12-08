@@ -422,3 +422,11 @@ body.auth-locked #page, body.auth-locked #mainNav, body.auth-locked #subNav, bod
 .quote .icon:hover { opacity: 1; }
 .quote-ref { display: block; font-style: normal; font-size: 12px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
 .chip.on { background: var(--accent-color); color: var(--on-accent); border-color: transparent; }
+
+/* ---------- Photo banners: whole picture, its own proportions ---------- */
+.banner.photo { height: auto; padding: 0; display: block; background-color: #2a1c24; }
+.banner.photo::before { content: ''; position: absolute; inset: -30px; background: inherit; filter: blur(26px) brightness(.75); z-index: 0; }
+.banner.photo .banner-img { position: relative; z-index: 1; display: block; width: 100%; height: auto; max-height: 80vh; object-fit: contain; }
+.banner.photo::after { z-index: 2; }
+.banner.photo .banner-caption { position: absolute; left: 20px; bottom: 16px; z-index: 3; }
+.banner.photo .banner-tools { z-index: 4; }
