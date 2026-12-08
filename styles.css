@@ -411,3 +411,6 @@ input[type=color] { width: 100%; height: 38px; border: 1px solid var(--border-co
   .banner-gallery { grid-template-columns: repeat(2, 1fr); }
   .cat-bar { grid-template-columns: 80px 1fr 70px; }
 }
+
+/* ---------- Login lock (Firebase on) ---------- */
+body.auth-locked #page, body.auth-locked #mainNav, body.auth-locked #subNav, body.auth-locked .top-actions .btn { display: none !important; }
