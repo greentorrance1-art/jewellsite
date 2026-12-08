@@ -5,15 +5,15 @@
 
 /* ---------- CONFIG: the only block you need to edit ---------- */
 const CONFIG = {
-  name: 'Jewell',                 // greeting name (can also be changed in ⚙️ Settings)
-  firebaseEnabled: false,        // flip to true once Firebase is set up
+  name: 'Jewel',                 // greeting name (can also be changed in ⚙️ Settings)
+  firebaseEnabled: true,         // cloud sync + login ON
   firebaseConfig: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: ''
+    apiKey: 'AIzaSyAueAIZLSxt9iNrIr850y-KAdf5cRsU-9Y',
+    authDomain: 'jewel-lifeos.firebaseapp.com',
+    projectId: 'jewel-lifeos',
+    storageBucket: 'jewel-lifeos.firebasestorage.app',
+    messagingSenderId: '796894676876',
+    appId: '1:796894676876:web:f9d36f8e8b356d9979b8a9'
   },
   household: 'jewel-household'   // Firestore: households/<household>/...
 };
@@ -135,12 +135,15 @@ const Cloud = {
   base() { return `households/${CONFIG.household}`; },
   init() {
     if (!CONFIG.firebaseEnabled || !window.firebase) { setSync('local'); return; }
+    document.body.classList.add('auth-locked');
     try {
       firebase.initializeApp(CONFIG.firebaseConfig);
+      firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL);
       this.db = firebase.firestore();
       firebase.auth().onAuthStateChanged(async u => {
         this.user = u;
-        if (!u) { this.ready = false; setSync('local'); openLogin(); return; }
+        if (!u) { this.ready = false; document.body.classList.add('auth-locked'); setSync('local'); openLogin(); return; }
+        document.body.classList.remove('auth-locked');
         closeModal();
         await this.pull();
       });
@@ -196,6 +199,7 @@ function openLogin() {
       <label class="field">Email<input type="email" name="email" required autocomplete="username"></label>
       <label class="field">Password<input type="password" name="password" required autocomplete="current-password"></label>
       <button class="btn dark">Sign in</button>
+      <button type="button" class="btn ghost sm" data-act="forgot">Forgot password?</button>
       <p class="small muted" id="loginErr"></p>
     </form>`, { locked: true });
 }
@@ -393,8 +397,15 @@ INPUT.bind = el => { setPath(Store.data, el.dataset.path, el.type === 'checkbox'
 INPUT.plan = el => { Store.plan(el.dataset.plan)[el.dataset.key] = el.value; Store.savePlan(el.dataset.plan); };
 
 FORM.login = async (f, v) => {
-  try { await firebase.auth().signInWithEmailAndPassword(v.email, v.password); }
-  catch (e) { $('#loginErr').textContent = e.message; }
+  $('#loginErr').textContent = 'Signing in…';
+  try { await firebase.auth().signInWithEmailAndPassword(v.email.trim(), v.password); }
+  catch (e) { $('#loginErr').textContent = 'That email or password didn’t work. Try again 💕'; }
+};
+ACT.forgot = async () => {
+  const email = ($('#modalCard input[name=email]') || {}).value?.trim();
+  if (!email) { $('#loginErr').textContent = 'Type your email first, then tap Forgot password.'; return; }
+  try { await firebase.auth().sendPasswordResetEmail(email); $('#loginErr').textContent = 'Reset link sent — check your email 📬'; }
+  catch (e) { $('#loginErr').textContent = 'Could not send a reset link to that email.'; }
 };
 
 /* ---------- ⚙️ Settings ---------- */
@@ -442,7 +453,13 @@ ACT.wipe = () => {
   Object.values(KEYS).forEach(k => localStorage.removeItem(k));
   location.reload();
 };
-ACT.logout = () => { if (window.firebase) firebase.auth().signOut(); closeModal(); };
+ACT.logout = async () => {
+  if (!window.firebase) return;
+  Store.flush();
+  await firebase.auth().signOut();
+  Object.values(KEYS).forEach(k => { if (k !== KEYS.dark) localStorage.removeItem(k); });
+  location.reload();
+};
 
 /* ---------- Boot ---------- */
 function boot() {
