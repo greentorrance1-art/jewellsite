@@ -5,7 +5,7 @@
 
 /* ---------- CONFIG: the only block you need to edit ---------- */
 const CONFIG = {
-  name: 'Jewel',                 // greeting name (can also be changed in ⚙️ Settings)
+  name: 'Jewell',                 // greeting name (can also be changed in ⚙️ Settings)
   firebaseEnabled: false,        // flip to true once Firebase is set up
   firebaseConfig: {
     apiKey: '',
