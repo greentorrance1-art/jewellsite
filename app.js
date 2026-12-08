@@ -77,6 +77,7 @@ function DEFAULTS() {
       log: {}           // { date: {done:{}, care:{}, meals:{}, water:0, notes:'', complete:false} }
     },
     theme: null,        // { light:{bg,card,accent,pill}, dark:{...} }
+    quote: { mode: 'verse', cats: ['discipline', 'faith', 'family', 'overcoming', 'strength', 'peace', 'purpose', 'gratitude', 'love'], custom: [], shuffle: 0 },
     telegram: { url: '', key: '' }
   };
 }
@@ -211,7 +212,11 @@ function setSync(state, detail) {
   if (state === 'local') c.textContent = 'Local only';
   else if (state === 'busy') { c.textContent = 'Saving…'; c.classList.add('busy'); }
   else if (state === 'ok') { c.textContent = 'Synced ✓'; c.classList.add('ok'); }
-  else if (state === 'err') { c.textContent = 'Error: ' + (detail || 'unknown'); c.classList.add('err'); }
+  else if (state === 'err') {
+    const d = detail || 'unknown';
+    c.textContent = /permission-denied/.test(d) ? '⚠️ Sync blocked — check Firestore rules' : /unavailable|network/.test(d) ? '⚠️ Offline — saved on this device' : 'Error: ' + d;
+    c.title = d; c.classList.add('err');
+  }
 }
 
 /* ---------- Toast + heart burst ---------- */

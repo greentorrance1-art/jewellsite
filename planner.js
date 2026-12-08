@@ -61,6 +61,75 @@ const fmt12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number);
 const dayOfYear = () => { const n = new Date(); return Math.floor((n - new Date(n.getFullYear(), 0, 0)) / 864e5); };
 const affirmation = () => AFFIRMATIONS[dayOfYear() % AFFIRMATIONS.length];
 
+/* ---------- Daily inspiration: verse / affirmation / her own quotes ---------- */
+const VCACHE_KEY = 'jewelVerseCache';
+const VCACHE = readJSON(VCACHE_KEY, {});
+const quoteCfg = () => {
+  const def = { mode: 'verse', cats: VERSE_CATS.map(c => c.id), custom: [], shuffle: 0 };
+  if (!D().quote) D().quote = def;
+  const Q = D().quote;
+  for (const k in def) if (Q[k] === undefined) Q[k] = def[k];
+  return Q;
+};
+function quotePick() {
+  const Q = quoteCfg(), n = dayOfYear() + (Q.shuffle || 0);
+  const pickIdx = len => (n * 7919) % len;
+  if (Q.mode === 'custom' && Q.custom.length) return { kind: 'custom', text: Q.custom[pickIdx(Q.custom.length)].text };
+  if (Q.mode !== 'verse') return { kind: 'affirm', text: AFFIRMATIONS[pickIdx(AFFIRMATIONS.length)] };
+  const cats = Q.cats.length ? Q.cats : VERSE_CATS.map(c => c.id);
+  const pool = VERSES.filter(v => cats.includes(v.c));
+  const v = pool[pickIdx(pool.length)];
+  return { kind: 'verse', v, text: VCACHE[v.r] || '', tr: VCACHE[v.r] ? 'WEB' : '' };
+}
+function quoteHTML() {
+  const q = quotePick();
+  const tools = `<button type="button" class="icon" title="Show another" data-act="quote-shuffle">🔀</button><button type="button" class="icon" title="Customize" data-act="quote-open">✏️</button>`;
+  if (q.kind !== 'verse') return `<div class="affirm quote"><span>${esc(q.text)}</span>${tools}</div>`;
+  const cat = VERSE_CATS.find(c => c.id === q.v.c);
+  return `<div class="affirm quote"><span><span class="quote-text" data-ref="${esc(q.v.r)}">${q.text ? '“' + esc(q.text) + '”' : '…'}</span>
+    <span class="quote-ref">— ${esc(q.v.r)} <span class="quote-tr">${q.tr}</span> · ${cat.emoji} ${cat.name}</span></span>${tools}</div>`;
+}
+async function ensureVerse() {
+  const el = $('.quote-text'); if (!el || VCACHE[el.dataset.ref]) return;
+  const ref = el.dataset.ref, v = VERSES.find(x => x.r === ref);
+  let text = '', tr = 'WEB';
+  try {
+    const r = await fetch(`https://bible-api.com/${encodeURIComponent(ref)}?translation=web`);
+    if (r.ok) { const j = await r.json(); text = (j.text || '').replace(/\s+/g, ' ').trim(); }
+  } catch {}
+  if (text) { VCACHE[ref] = text; writeJSON(VCACHE_KEY, VCACHE); } else { text = v.t; tr = 'KJV'; }
+  const cur = $('.quote-text');
+  if (cur && cur.dataset.ref === ref) { cur.textContent = '“' + text + '”'; const t = $('.quote-tr'); if (t) t.textContent = tr; }
+}
+function quoteModalHTML() {
+  const Q = quoteCfg();
+  const opt = (m, label) => `<label class="chip ${Q.mode === m ? 'on' : ''}"><input type="radio" name="qmode" value="${m}" data-ch="quote-mode" ${Q.mode === m ? 'checked' : ''} hidden>${label}</label>`;
+  return `
+    <div class="card-head"><h2>✨ Daily inspiration</h2><button type="button" class="icon" data-act="modal-close">✕</button></div>
+    <div class="eyebrow">Show me</div>
+    <div class="chips">${opt('verse', '📖 Bible verse')}${opt('affirm', '💕 Affirmation')}${opt('custom', '✍️ My own quotes')}</div>
+    ${Q.mode === 'verse' ? `
+      <div class="eyebrow">Verse topics</div>
+      <div class="chips">${VERSE_CATS.map(c => `<span class="chip ${Q.cats.includes(c.id) ? 'on' : ''}" data-act="quote-cat" data-id="${c.id}">${c.emoji} ${c.name}</span>`).join('')}</div>
+      <p class="small muted">A new verse each day from the topics you pick. 🔀 shows another one.</p>` : ''}
+    ${Q.mode === 'custom' ? `
+      <div class="eyebrow">My quotes (one shows each day)</div>
+      <ul class="list">${Q.custom.map(c => `<li class="item"><span style="flex:1">${esc(c.text)}</span><button type="button" class="icon" data-act="quote-del" data-id="${c.id}">✕</button></li>`).join('') || '<li class="empty">Add your first quote below</li>'}</ul>
+      <form class="add-row" data-form="quote-add"><input type="text" name="text" placeholder="Type a quote, verse or reminder…" required autocomplete="off"><button class="btn accent">Add</button></form>` : ''}`;
+}
+const refreshQuote = () => { $('#modalCard').innerHTML = quoteModalHTML(); if (UI.page === 'today') render(); };
+ACT['quote-open'] = () => openModal(quoteModalHTML());
+ACT['quote-shuffle'] = () => { const Q = quoteCfg(); Q.shuffle = (Q.shuffle || 0) + 1; Store.save(); render(); };
+CHANGE['quote-mode'] = el => { quoteCfg().mode = el.value; Store.save(); refreshQuote(); };
+ACT['quote-cat'] = el => {
+  const Q = quoteCfg(), id = el.dataset.id;
+  Q.cats = Q.cats.includes(id) ? Q.cats.filter(x => x !== id) : [...Q.cats, id];
+  if (!Q.cats.length) { Q.cats = [id]; toast('Keep at least one topic 🌸'); }
+  Store.save(); refreshQuote();
+};
+FORM['quote-add'] = (f, v) => { quoteCfg().custom.push({ id: uid(), text: v.text.trim() }); Store.save(); refreshQuote(); $('#modalCard input[name=text]')?.focus(); };
+ACT['quote-del'] = el => { const Q = quoteCfg(); Q.custom = Q.custom.filter(c => c.id !== el.dataset.id); Store.save(); refreshQuote(); };
+
 function dayProgress(date) {
   let done = 0, total = 0;
   const t = tasksOn(date); total += t.length; done += t.filter(x => x.done).length;
@@ -309,7 +378,7 @@ PAGES.today = {
           <div>
             <p class="eyebrow">${fmtDate(today, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
             <h2 class="greet">${greet}, <em class="greet-name">${esc(D().profile.name || CONFIG.name)}</em> <span class="sparkle">✨</span></h2>
-            <p class="affirm">${affirmation()}</p>
+            ${quoteHTML()}
           </div>
           <div class="progress-wrap">
             <div class="progress-label"><span>${isToday ? 'Today' : fmtDate(d, { weekday: 'short', month: 'short', day: 'numeric' })}'s progress</span><span>${pct}% ${pct === 100 ? '🎀' : '💗'}</span></div>
@@ -333,7 +402,8 @@ PAGES.today = {
         <div class="card">${cardHead('🌱 Habits')}${habitChecklist(d)}</div>
         <div class="card">${cardHead('⏰ Reminders')}${remindersHTML(d)}</div>
       </div>`;
-  }
+  },
+  after() { ensureVerse(); }
 };
 
 /* =========================================================
