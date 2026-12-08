@@ -215,8 +215,9 @@ function sparkles(n = 9) {
 function bannerHTML() {
   const b = activeBanner(), B = Store.banners;
   const caption = b ? b.caption : 'Add a banner that makes you smile 🌸';
-  return `<section class="banner" style="${esc(bannerBg(b))}">
-    ${(!b || b.type === 'grad') ? sparkles() : ''}
+  const photo = b && b.type === 'img';
+  return `<section class="banner ${photo ? 'photo' : ''}" style="${esc(bannerBg(b))}">
+    ${photo ? `<img class="banner-img" src="${esc(b.src)}" alt="">` : sparkles()}
     <div class="banner-caption">${esc(caption || '')}</div>
     <div class="banner-tools">
       ${B.list.length > 1 && !B.rotate ? `<button type="button" class="glass" data-act="banner-step" data-dir="-1">‹</button><button type="button" class="glass" data-act="banner-step" data-dir="1">›</button>` : ''}
@@ -237,7 +238,6 @@ function bannerModalHTML() {
     ${editing ? `
       <h4>Edit selected banner</h4>
       <label class="field">Caption<input type="text" value="${esc(editing.caption || '')}" data-in="banner-caption" data-id="${editing.id}" placeholder="e.g. Soft life era 🌸"></label>
-      ${editing.type === 'img' ? `<label class="field">Photo position<input type="range" min="0" max="100" value="${editing.pos ?? 50}" data-in="banner-pos" data-id="${editing.id}"></label>` : ''}
       <div class="item" style="padding:0"><label><input type="checkbox" data-ch="banner-rotate" ${B.rotate ? 'checked' : ''}><span>Rotate through my banners daily</span></label></div>
     ` : ''}
     <h4>Add a new banner</h4>
@@ -822,7 +822,6 @@ PAGES.calendar = {
         return `<div class="cal-cell ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''}" data-act="cal-pick" data-date="${d}">
           <span class="n">${parseYmd(d).getDate()}</span><div class="dots">${t ? '<span class="dot"></span>' : ''}${w ? '<span class="dot fit"></span>' : ''}${r ? '<span class="dot rem"></span>' : ''}</div></div>`;
       }).join('');
-    const T = D().telegram || {};
     return `${dateBar('cal', `${MONTHS[m]} ${y}`)}
       <div class="pl-grid">
         <div class="card span-2"><div class="pl-cal">${cells}</div>
@@ -843,13 +842,7 @@ PAGES.calendar = {
           </form>
           <button type="button" class="btn" data-act="ics-week">📤 Export this week’s tasks</button>
         </div>
-        <div class="card span-2">${cardHead('💬 Telegram reminders', '<span class="badge">Coming soon</span>')}
-          <p class="small muted">Text-message check-ins and reminders get switched on after the cloud setup. Save the connection details here once the bot is ready.</p>
-          <div class="row">
-            <label class="field">Worker URL<input type="url" value="${esc(T.url || '')}" data-in="bind" data-path="telegram.url" placeholder="https://…workers.dev"></label>
-            <label class="field">Sync key<input type="password" value="${esc(T.key || '')}" data-in="bind" data-path="telegram.key" placeholder="••••••"></label>
-          </div>
-        </div>
+        ${teleCardHTML()}
       </div>`;
   }
 };
